@@ -16,7 +16,10 @@ A lightweight, **portfolio-ready** plant disease classifier that runs instantly 
 
 ```
 plant-disease-detection/
-├── app.py            ← Streamlit web UI
+├── app.py            ← Home page
+├── train.py          ← Train the MobileNetV2 model (optional)
+├── ui.py             ← Shared theme, navbar, footer
+├── pages/            ← Detect, How It Works
 ├── classifier.py     ← Feature extraction + nearest-centroid classifier
 ├── requirements.txt  ← 3 lightweight dependencies
 └── README.md
@@ -67,3 +70,26 @@ A **nearest-centroid classifier** then computes Euclidean distances to 7 hand-ca
 - Top-3 ranked predictions
 - Low-confidence warning when results are ambiguous
 - Clean sidebar with methodology explanation
+
+## 🧠 Use a real trained model (recommended for real photos)
+
+Without a model the app runs in **demo mode** (hand-tuned colour heuristic — fine for the built-in demo leaves, unreliable on real photos).
+To switch to a trained **MobileNetV2** classifier:
+
+```bash
+pip install -r requirements-train.txt
+
+# 1. Download PlantVillage (https://www.kaggle.com/datasets/emmarex/plantdisease)
+#    and extract so the class folders are in ./dataset/PlantVillage/PlantVillage/
+
+# 2. Train
+python train.py --fast      # quick (~5-10 min on CPU, good accuracy)
+python train.py             # full: fine-tuning, best accuracy (~20-40 min on CPU)
+#    Options: --img-size N  --data PATH  --epochs N  --finetune-epochs N  --max-per-class N
+
+# 3. Run the app — it automatically detects model/plant_disease_model.keras
+streamlit run app.py
+```
+
+`train.py` writes `model/plant_disease_model.keras` and `model/class_labels.json`.
+The Detect page shows a badge telling you which engine is active. Delete the `model/` folder to go back to demo mode.

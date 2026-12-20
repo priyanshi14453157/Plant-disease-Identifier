@@ -1,0 +1,3 @@
+# Only needed to train a model or run with one (the demo mode needs just requirements.txt)
+-r requirements.txt
+tensorflow>=2.16

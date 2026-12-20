@@ -12,8 +12,10 @@ Dataset: PlantVillage (available on Kaggle)
 """
 
 import os
+import sys
 import json
 import random
+import argparse
 import numpy as np
 import tensorflow as tf
 from tensorflow.keras import layers, models
@@ -21,14 +23,26 @@ from tensorflow.keras.applications import MobileNetV2
 from tensorflow.keras.callbacks import ModelCheckpoint, EarlyStopping, ReduceLROnPlateau
 
 # ── Config ────────────────────────────────────────────────────────────────────
-DATASET_DIR      = "./dataset/PlantVillage/PlantVillage"
-MODEL_PATH       = "./model/plant_disease_model.h5"
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--data", default="./dataset/PlantVillage/PlantVillage", help="folder of class sub-folders")
+_ap.add_argument("--epochs", type=int, default=20)
+_ap.add_argument("--finetune-epochs", type=int, default=10)
+_ap.add_argument("--max-per-class", type=int, default=500)
+_ap.add_argument("--img-size", type=int, default=224)
+_ap.add_argument("--fast", action="store_true", help="quick preset: 160px, 150 imgs/class, 4 epochs, no fine-tuning")
+_ap.add_argument("--no-pretrained", action="store_true", help="skip ImageNet weights (offline / testing)")
+ARGS = _ap.parse_args()
+if ARGS.fast:
+    ARGS.img_size, ARGS.max_per_class, ARGS.epochs, ARGS.finetune_epochs = 160, 150, 4, 0
+
+DATASET_DIR      = ARGS.data
+MODEL_PATH       = "./model/plant_disease_model.keras"
 LABELS_PATH      = "./model/class_labels.json"
-IMG_SIZE         = 224
+IMG_SIZE         = ARGS.img_size
 BATCH_SIZE       = 32
-EPOCHS           = 20
+EPOCHS           = ARGS.epochs
 VALIDATION_SPLIT = 0.2
-MAX_PER_CLASS    = 500   # cap every class at this many images → perfect balance
+MAX_PER_CLASS    = ARGS.max_per_class   # cap every class at this many images → perfect balance
 SEED             = 42
 
 # ── Collect file paths per class ──────────────────────────────────────────────
@@ -81,8 +95,9 @@ print(f"[INFO] Train: {len(train_paths)} | Val: {len(val_paths)}")
 # ── tf.data pipeline ──────────────────────────────────────────────────────────
 def load_and_augment(path, label):
     img = tf.io.read_file(path)
-    img = tf.image.decode_jpeg(img, channels=3)
+    img = tf.image.decode_image(img, channels=3, expand_animations=False)
     img = tf.image.resize(img, [IMG_SIZE, IMG_SIZE])
+    img.set_shape([IMG_SIZE, IMG_SIZE, 3])
     img = img / 255.0
     img = tf.image.random_flip_left_right(img)
     img = tf.image.random_brightness(img, 0.2)
@@ -92,8 +107,9 @@ def load_and_augment(path, label):
 
 def load_only(path, label):
     img = tf.io.read_file(path)
-    img = tf.image.decode_jpeg(img, channels=3)
+    img = tf.image.decode_image(img, channels=3, expand_animations=False)
     img = tf.image.resize(img, [IMG_SIZE, IMG_SIZE])
+    img.set_shape([IMG_SIZE, IMG_SIZE, 3])
     img = img / 255.0
     return img, tf.one_hot(label, NUM_CLASSES)
 
@@ -116,7 +132,7 @@ val_ds = (
 base_model = MobileNetV2(
     input_shape=(IMG_SIZE, IMG_SIZE, 3),
     include_top=False,
-    weights="imagenet",
+    weights=None if ARGS.no_pretrained else "imagenet",
 )
 base_model.trainable = False
 
@@ -155,6 +171,10 @@ model.fit(
 
 # ── Phase 2: Fine-tune last 30 layers of base ─────────────────────────────────
 print("\n[PHASE 2] Fine-tuning base model...")
+if ARGS.finetune_epochs <= 0:
+    print("[INFO] Skipping fine-tuning.")
+    print(f"\n[DONE] Model saved to {MODEL_PATH}")
+    sys.exit(0)
 base_model.trainable = True
 for layer in base_model.layers[:-30]:
     layer.trainable = False
@@ -168,7 +188,7 @@ model.compile(
 model.fit(
     train_ds,
     validation_data=val_ds,
-    epochs=10,
+    epochs=ARGS.finetune_epochs,
     callbacks=callbacks,
 )
 
