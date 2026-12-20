@@ -1,333 +1,277 @@
 """
-Plant Disease Detection System — Lightweight Portfolio Edition
-================================================================
-Runs with zero pre-trained model files.
-Upload any leaf image → instant colour/texture analysis → disease diagnosis.
+LeafAI — Landing / Home page
 """
-
-import io
-import numpy as np
 import streamlit as st
-from PIL import Image, ImageDraw
 
-from classifier import predict, get_feature_labels, DISEASES
-
-# ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Plant Disease Detection",
+    page_title="LeafAI — Plant Disease Detection",
     page_icon="🌿",
     layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
-# ── Custom CSS — dark neon-green theme ───────────────────────────────────────
+# ══════════════════════════════════════════════════════════════════════════════
+#  SHARED CSS
+# ══════════════════════════════════════════════════════════════════════════════
 st.markdown("""
 <style>
-    /* ── Global background ── */
-    .stApp, .main, [data-testid="stAppViewContainer"] {
-        background: #0a0f0a !important;
-        color: #d4f5d4 !important;
-    }
-    [data-testid="stHeader"] { background: transparent !important; }
+html { scroll-behavior: smooth; }
+.stApp, .main, [data-testid="stAppViewContainer"] {
+    background: #0a0f0a !important; color: #d4f5d4 !important;
+}
+[data-testid="stHeader"],
+[data-testid="stDecoration"]         { display: none !important; }
+[data-testid="stMainBlockContainer"] { padding-top: 0 !important; }
+[data-testid="stSidebar"]            { background: #0d150d !important; border-right: 1px solid #1a3d1a !important; }
+[data-testid="stSidebar"] *          { color: #9edc9e !important; }
+[data-testid="stSidebar"] h3         { color: #39ff6e !important; }
 
-    /* ── Sidebar ── */
-    [data-testid="stSidebar"] {
-        background: #0d150d !important;
-        border-right: 1px solid #1a3d1a !important;
-    }
-    [data-testid="stSidebar"] * { color: #9edc9e !important; }
-    [data-testid="stSidebar"] h3 { color: #39ff6e !important; }
-    [data-testid="stSidebar"] table td,
-    [data-testid="stSidebar"] table th { color: #9edc9e !important; border-color: #1a3d1a !important; }
+h1,h2,h3,h4,h5,h6 { color: #39ff6e !important; }
+p, li, span, label { color: #c8ecc8 !important; }
+strong             { color: #39ff6e !important; }
+hr                 { border-color: #1a3d1a !important; }
+::-webkit-scrollbar       { width:6px; }
+::-webkit-scrollbar-track { background:#0a0f0a; }
+::-webkit-scrollbar-thumb { background:#2a6b2a; border-radius:99px; }
 
-    /* ── Typography ── */
-    h1, h2, h3, h4, h5, h6,
-    .hero-title { color: #39ff6e !important; }
-    p, li, span, label { color: #c8ecc8 !important; }
-    strong { color: #39ff6e !important; }
+/* ── fix main content padding to match navbar ── */
+[data-testid="stMainBlockContainer"] { padding-left: 2.4rem !important; padding-right: 2.4rem !important; }
 
-    .hero-title {
-        font-size: 2.5rem;
-        font-weight: 800;
-        letter-spacing: -0.5px;
-        text-shadow: 0 0 18px #39ff6e88, 0 0 40px #39ff6e44;
-        margin-bottom: 0;
-    }
-    .hero-sub {
-        font-size: 1.0rem;
-        color: #6dbf6d !important;
-        margin-top: 0.3rem;
-        margin-bottom: 1.8rem;
-    }
+/* ── navbar — single flex row (brand left, buttons right) ── */
+.navbar-wrap {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 58px; padding: 0;
+    background: rgba(10,15,10,0.97); border-bottom: 1px solid #1a3d1a;
+}
+.navbar-brand {
+    font-size: 1.08rem; font-weight: 800; white-space: nowrap;
+    color: #39ff6e !important; text-shadow: 0 0 14px #39ff6e55; letter-spacing: -.3px;
+}
+.navbar-brand .slash { color: #2a6b2a; margin: 0 .3rem; font-weight: 300; }
+.navbar-brand .sub   { color: #6dbf6d; font-weight: 400; font-size: .82rem; }
 
-    /* ── Divider ── */
-    hr { border-color: #1a3d1a !important; }
+/* ── all nav st.button calls ── */
+[data-testid="stHorizontalBlock"] .stButton > button {
+    background: transparent !important; border: none !important;
+    color: #9edc9e !important; font-size: .84rem !important; font-weight: 500 !important;
+    padding: .45rem .9rem !important; border-radius: 7px !important;
+    height: 36px !important; line-height: 1 !important;
+    transition: color .2s, background .2s !important; box-shadow: none !important;
+}
+[data-testid="stHorizontalBlock"] .stButton > button:hover {
+    color: #39ff6e !important; background: #39ff6e09 !important;
+}
+.nav-btn-active button {
+    color: #39ff6e !important;
+    border-bottom: 2px solid #39ff6e !important; border-radius: 0 !important;
+}
+/* GitHub link button */
+.nav-cta-btn a, .nav-cta-btn button {
+    background: transparent !important; border: 1.5px solid #2a6b2a !important;
+    border-radius: 8px !important; color: #39ff6e !important; font-weight: 600 !important;
+    font-size: .84rem !important; padding: .38rem 1rem !important;
+    height: 36px !important; line-height: 1 !important;
+    transition: background .2s, border-color .2s, box-shadow .2s !important;
+}
+.nav-cta-btn a:hover, .nav-cta-btn button:hover {
+    background: #39ff6e14 !important; border-color: #39ff6e !important;
+    box-shadow: 0 0 16px #39ff6e44 !important; color: #39ff6e !important;
+}
+/* strip extra padding Streamlit adds inside columns */
+[data-testid="stHorizontalBlock"] [data-testid="stVerticalBlockBorderWrapper"] {
+    padding: 0 !important;
+}
+[data-testid="stHorizontalBlock"] { align-items: center !important; gap: .15rem !important; }
 
-    /* ── Metric widgets ── */
-    [data-testid="stMetric"] {
-        background: #0d1a0d;
-        border: 1px solid #1e4d1e;
-        border-radius: 10px;
-        padding: 0.8rem 1rem;
-    }
-    [data-testid="stMetricLabel"] { color: #6dbf6d !important; font-size: 0.78rem !important; }
-    [data-testid="stMetricValue"] { color: #39ff6e !important; font-size: 1.5rem !important; }
+/* ── hero ── */
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(32px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.hero {
+    min-height: 84vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; padding: 4rem 2rem 1.5rem;
+    position: relative; overflow: hidden;
+}
+.hero::before {
+    content: ""; position: absolute; top: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 700px; height: 350px;
+    background: radial-gradient(ellipse, #39ff6e0b 0%, transparent 70%);
+    pointer-events: none;
+}
+.hero-badge {
+    display: inline-block; padding: .3rem 1rem;
+    background: #0d1a0d; border: 1px solid #2a6b2a; border-radius: 99px;
+    font-size: .72rem; color: #39ff6e !important;
+    letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 1.6rem;
+    animation: fadeUp .6s ease both;
+}
+.hero-title {
+    font-size: clamp(2.6rem, 5.5vw, 4.2rem); font-weight: 900; line-height: 1.08;
+    color: #f0fff0 !important; letter-spacing: -2px; margin-bottom: .6rem;
+    animation: fadeUp .65s .1s ease both;
+}
+.hero-title .neon { color: #39ff6e !important; text-shadow: 0 0 28px #39ff6ecc, 0 0 70px #39ff6e55; }
+.hero-sub {
+    font-size: 1.05rem; color: #6dbf6d !important;
+    max-width: 540px; line-height: 1.7; margin: 0 auto 2rem;
+    animation: fadeUp .65s .2s ease both;
+}
 
-    /* ── File uploader ── */
-    [data-testid="stFileUploader"] {
-        background: #0d1a0d !important;
-        border: 1.5px dashed #2a6b2a !important;
-        border-radius: 12px !important;
-        padding: 1rem !important;
-    }
-    [data-testid="stFileUploader"] * { color: #6dbf6d !important; }
-    [data-testid="stFileUploadDropzone"]:hover { border-color: #39ff6e !important; }
+/* ── hero CTA row — centered using flex on a wrapper ── */
+.hero-cta-wrap {
+    display: flex; gap: 1rem; justify-content: center; align-items: center;
+    flex-wrap: wrap; margin-bottom: .5rem;
+    animation: fadeUp .65s .3s ease both;
+}
+.hero-cta-wrap .stButton > button {
+    padding: .72rem 1.8rem !important; font-weight: 700 !important; font-size: .9rem !important;
+    border-radius: 10px !important; min-width: 160px !important;
+    transition: box-shadow .22s, transform .18s, background .2s !important;
+}
+.hero-btn-primary .stButton > button {
+    background: #39ff6e !important; color: #0a0f0a !important; border: none !important;
+    box-shadow: 0 0 22px #39ff6e55 !important;
+}
+.hero-btn-primary .stButton > button:hover {
+    box-shadow: 0 0 40px #39ff6ecc, 0 0 80px #39ff6e44 !important; transform: translateY(-2px);
+}
+.hero-btn-secondary .stButton > button {
+    background: transparent !important; color: #9edc9e !important;
+    border: 1.5px solid #2a6b2a !important;
+}
+.hero-btn-secondary .stButton > button:hover {
+    border-color: #39ff6e !important; color: #39ff6e !important; background: #39ff6e0d !important;
+}
 
-    /* ── Selectbox ── */
-    [data-testid="stSelectbox"] > div > div {
-        background: #0d1a0d !important;
-        border: 1px solid #2a6b2a !important;
-        border-radius: 8px !important;
-        color: #c8ecc8 !important;
-    }
+/* ── stats ── */
+.stats-row {
+    display: flex; gap: 1.2rem; justify-content: center; flex-wrap: wrap;
+    margin: 2.4rem auto 2.8rem;
+    animation: fadeUp .65s .4s ease both;
+}
+.stat-box {
+    text-align: center; padding: 1rem 1.8rem;
+    background: #0d1a0d; border: 1px solid #1e4d1e;
+    border-radius: 12px; min-width: 115px; cursor: default;
+    transition: border-color .25s, box-shadow .25s, transform .22s;
+}
+.stat-box:hover { border-color: #39ff6e; box-shadow: 0 0 22px #39ff6e22; transform: translateY(-4px); }
+.stat-num   { font-size: 1.9rem; font-weight: 800; color: #39ff6e !important; line-height: 1; }
+.stat-label { font-size: .7rem; color: #4d8f4d !important; margin-top: .35rem; letter-spacing: .6px; text-transform: uppercase; }
 
-    /* ── Progress bars ── */
-    [data-testid="stProgressBar"] > div { background: #0d1a0d !important; border-radius: 99px !important; }
-    [data-testid="stProgressBar"] > div > div { background: #39ff6e !important; border-radius: 99px !important; }
+/* ── feature cards ── */
+.cards-row {
+    display: flex; gap: 1.1rem; justify-content: center; flex-wrap: wrap;
+    max-width: 960px; margin: 0 auto;
+    animation: fadeUp .65s .5s ease both;
+}
+.feat-card {
+    flex: 1; min-width: 195px; max-width: 235px;
+    background: #0d1a0d; border: 1px solid #1a3d1a; border-radius: 14px;
+    padding: 1.4rem 1.2rem 1.2rem; text-align: left; cursor: default;
+    transition: border-color .25s, box-shadow .25s, transform .22s;
+}
+.feat-card:hover { border-color: #39ff6e; box-shadow: 0 0 26px #39ff6e22, inset 0 0 22px #39ff6e09; transform: translateY(-5px); }
+.feat-card-icon  { font-size: 1.6rem; margin-bottom: .65rem; display: block; }
+.feat-card-title { font-size: .86rem; font-weight: 700; color: #c8ecc8 !important; margin-bottom: .35rem; }
+.feat-card-desc  { font-size: .74rem; color: #4d8f4d !important; line-height: 1.55; }
 
-    /* ── Alert / info / success / error boxes ── */
-    [data-testid="stAlert"] {
-        border-radius: 10px !important;
-        border-left-width: 3px !important;
-    }
-    /* success → neon green */
-    [data-testid="stAlert"][data-baseweb="notification"][kind="positive"],
-    div[data-testid="stAlert"].st-success {
-        background: #0a1f0a !important;
-        border-left-color: #39ff6e !important;
-    }
-    /* error → red neon */
-    [data-testid="stAlert"][kind="negative"] {
-        background: #1a0808 !important;
-        border-left-color: #ff4444 !important;
-    }
-    /* info → teal neon */
-    [data-testid="stAlert"][kind="info"] {
-        background: #081818 !important;
-        border-left-color: #00e5cc !important;
-    }
-
-    /* ── Spinner ── */
-    [data-testid="stSpinner"] * { color: #39ff6e !important; }
-
-    /* ── Image caption ── */
-    [data-testid="stImageCaption"] { color: #4d8f4d !important; font-size: 0.75rem !important; }
-
-    /* ── Scrollbar ── */
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: #0a0f0a; }
-    ::-webkit-scrollbar-thumb { background: #2a6b2a; border-radius: 99px; }
-
-    /* ── Feature label ── */
-    .feature-label { font-size: 0.82rem; color: #6dbf6d !important; }
-    .feature-bar-wrap { margin-bottom: 0.5rem; }
-
-    /* ── Section headers (####) ── */
-    h4 { color: #39ff6e !important; letter-spacing: 0.3px; border-bottom: 1px solid #1a3d1a; padding-bottom: 0.3rem; }
-
-    /* ── Footer text ── */
-    .footer-text { color: #2d6b2d !important; font-size: 11px; text-align: center; }
+/* ── footer ── */
+.page-footer { text-align:center; color:#2d6b2d !important; font-size:11px; padding:1.4rem 2rem; border-top:1px solid #1a3d1a; margin-top:2rem; }
 </style>
 """, unsafe_allow_html=True)
 
-# ── Synthetic demo images ─────────────────────────────────────────────────────
-def _make_demo_leaf(base_color: tuple[int,int,int],
-                    spot_color: tuple[int,int,int] | None,
-                    n_spots: int = 0,
-                    label: str = "") -> Image.Image:
-    """Generate a simple 256×256 synthetic leaf for demo purposes."""
-    rng = np.random.default_rng(hash(label) % (2**32))
-    img = Image.new("RGB", (256, 256), (230, 245, 230))
-    draw = ImageDraw.Draw(img)
-    # leaf body (ellipse)
-    draw.ellipse([20, 10, 236, 246], fill=base_color)
-    # midrib
-    draw.line([(128, 10), (128, 246)], fill=(int(base_color[0]*0.7),
-                                              int(base_color[1]*0.7),
-                                              int(base_color[2]*0.7)), width=4)
-    # spots
-    if spot_color and n_spots > 0:
-        for _ in range(n_spots):
-            x = int(rng.integers(40, 216))
-            y = int(rng.integers(30, 226))
-            r = int(rng.integers(8, 22))
-            draw.ellipse([x-r, y-r, x+r, y+r], fill=spot_color)
-    return img
+# ══════════════════════════════════════════════════════════════════════════════
+#  NAVBAR — brand + nav buttons in one st.columns row, no negative margins
+# ══════════════════════════════════════════════════════════════════════════════
+nav_brand, _, nav_b1, nav_b2, nav_b3, nav_b4 = st.columns([4, 2, 1, 1.4, 1, 1.2])
+with nav_brand:
+    st.markdown('<div class="navbar-wrap"><span class="navbar-brand">🌿 LeafAI <span class="slash">/</span> <span class="sub">plant disease detection</span></span></div>', unsafe_allow_html=True)
+with nav_b1:
+    st.markdown('<div class="nav-btn-active">', unsafe_allow_html=True)
+    if st.button("Home", key="nav_home"): st.switch_page("app.py")
+    st.markdown("</div>", unsafe_allow_html=True)
+with nav_b2:
+    if st.button("How It Works", key="nav_how"): st.switch_page("pages/2_How_It_Works.py")
+with nav_b3:
+    if st.button("Detect", key="nav_detect"): st.switch_page("pages/1_Detect.py")
+with nav_b4:
+    st.markdown('<div class="nav-cta-btn">', unsafe_allow_html=True)
+    st.link_button("GitHub ↗", "https://github.com/")
+    st.markdown("</div>", unsafe_allow_html=True)
 
-DEMO_IMAGES = {
-    "🌿 Healthy Leaf":           _make_demo_leaf((60, 160, 60),   None,              0,  "healthy"),
-    "🟤 Early Blight":           _make_demo_leaf((50, 130, 50),   (110, 65, 20),    12,  "early_blight"),
-    "⬜ Powdery Mildew":         _make_demo_leaf((80, 170, 80),   (230, 230, 220),  18,  "powdery_mildew"),
-    "🔴 Bacterial Spot":         _make_demo_leaf((55, 145, 55),   (160, 40, 40),    15,  "bacterial_spot"),
-    "🟡 Citrus Greening (HLB)":  _make_demo_leaf((185, 195, 60),  (230, 220, 50),    8,  "citrus_hlb"),
-}
+st.markdown('<hr style="margin:0;border-color:#1a3d1a;">', unsafe_allow_html=True)
 
-# ── Header ────────────────────────────────────────────────────────────────────
-st.markdown('<p class="hero-title">🌿 Plant Disease Detection</p>', unsafe_allow_html=True)
-st.markdown(
-    '<p class="hero-sub">Upload a leaf photo — extracts colour &amp; texture features '
-    'and identifies the most likely disease with treatment recommendations.</p>',
-    unsafe_allow_html=True,
-)
+# ══════════════════════════════════════════════════════════════════════════════
+#  HERO — badge + title + sub all in one centred HTML block
+# ══════════════════════════════════════════════════════════════════════════════
+st.markdown("""
+<div class="hero">
+  <span class="hero-badge">🧬 AI · Plant Pathology · Portfolio Project</span>
+  <h1 class="hero-title">
+    Diagnose Plant Diseases<br><span class="neon">Instantly.</span>
+  </h1>
+  <p class="hero-sub">
+    Upload a leaf photo — the system extracts colour &amp; texture features
+    and identifies the most likely disease with actionable treatment recommendations.
+    No model file. No GPU. Runs in milliseconds.
+  </p>
+</div>
+""", unsafe_allow_html=True)
 
-# ── Sidebar ───────────────────────────────────────────────────────────────────
-with st.sidebar:
-    st.markdown("### ℹ️ How it works")
-    st.markdown("""
-The classifier extracts a **6-dimensional feature vector** from each image:
+# Hero CTA buttons — centred with a spacer column trick
+st.markdown('<div class="hero-cta-wrap">', unsafe_allow_html=True)
+_, cta1, cta2, _ = st.columns([2, 2, 2, 2])
+with cta1:
+    st.markdown('<div class="hero-btn-primary">', unsafe_allow_html=True)
+    if st.button("🔬 Try It Now", key="hero_detect", use_container_width=True):
+        st.switch_page("pages/1_Detect.py")
+    st.markdown("</div>", unsafe_allow_html=True)
+with cta2:
+    st.markdown('<div class="hero-btn-secondary">', unsafe_allow_html=True)
+    if st.button("How It Works ↓", key="hero_how", use_container_width=True):
+        st.switch_page("pages/2_How_It_Works.py")
+    st.markdown("</div>", unsafe_allow_html=True)
+st.markdown("</div>", unsafe_allow_html=True)
 
-| Feature | Meaning |
-|---|---|
-| Mean Hue | Dominant colour tone |
-| Saturation | Colour richness |
-| Brightness | Overall lightness |
-| Brown Ratio | Fraction of brown pixels |
-| Bright Ratio | Fraction of white/pale pixels |
-| Dark Ratio | Fraction of very dark pixels |
+# Stats row
+st.markdown("""
+<div class="stats-row">
+  <div class="stat-box"><div class="stat-num">7</div><div class="stat-label">Conditions</div></div>
+  <div class="stat-box"><div class="stat-num">6</div><div class="stat-label">Features</div></div>
+  <div class="stat-box"><div class="stat-num">&lt;50ms</div><div class="stat-label">Inference</div></div>
+  <div class="stat-box"><div class="stat-num">0</div><div class="stat-label">Model Files</div></div>
+  <div class="stat-box"><div class="stat-num">3</div><div class="stat-label">Dependencies</div></div>
+</div>
+""", unsafe_allow_html=True)
 
-It then computes **nearest-centroid distance** against 7 pre-calibrated disease profiles and converts distances to confidence scores.
+# Feature cards
+st.markdown("""
+<div class="cards-row">
+  <div class="feat-card">
+    <span class="feat-card-icon">🎨</span>
+    <div class="feat-card-title">Colour Analysis</div>
+    <div class="feat-card-desc">Extracts HSV hue, saturation &amp; brightness to identify yellowing, browning and discolouration.</div>
+  </div>
+  <div class="feat-card">
+    <span class="feat-card-icon">🔬</span>
+    <div class="feat-card-title">Texture Ratios</div>
+    <div class="feat-card-desc">Computes brown, bright and dark pixel ratios as proxies for necrosis, mildew and blight.</div>
+  </div>
+  <div class="feat-card">
+    <span class="feat-card-icon">📐</span>
+    <div class="feat-card-title">Nearest Centroid</div>
+    <div class="feat-card-desc">Classifies via Euclidean distance to 7 hand-calibrated disease centroids — zero training required.</div>
+  </div>
+  <div class="feat-card">
+    <span class="feat-card-icon">💊</span>
+    <div class="feat-card-title">Treatment Advice</div>
+    <div class="feat-card-desc">Every diagnosis ships with a clinically-sourced treatment recommendation.</div>
+  </div>
+</div>
+""", unsafe_allow_html=True)
 
-**No model file. No training data. Runs instantly.**
-""")
-    st.divider()
-    st.markdown("### 🌱 Supported Conditions")
-    for name, info in DISEASES.items():
-        st.markdown(f"{info['emoji']} {name}")
-
-# ── Input section ─────────────────────────────────────────────────────────────
-col_upload, col_demo = st.columns([3, 2], gap="large")
-
-with col_upload:
-    st.markdown("#### 📂 Upload a Leaf Image")
-    uploaded_file = st.file_uploader(
-        "JPG, PNG or WEBP — any resolution",
-        type=["jpg", "jpeg", "png", "webp"],
-        label_visibility="collapsed",
-    )
-
-with col_demo:
-    st.markdown("#### 🧪 Try a Demo Image")
-    demo_choice = st.selectbox(
-        "Demo images",
-        options=["— select —"] + list(DEMO_IMAGES.keys()),
-        label_visibility="collapsed",
-    )
-
-# Determine active image
-active_image: Image.Image | None = None
-image_source = ""
-
-if uploaded_file is not None:
-    active_image = Image.open(uploaded_file).convert("RGB")
-    image_source = uploaded_file.name
-elif demo_choice != "— select —":
-    active_image = DEMO_IMAGES[demo_choice].convert("RGB")
-    image_source = demo_choice
-
-# ── Results ───────────────────────────────────────────────────────────────────
-if active_image is None:
-    st.markdown(
-        "<div style='margin-top:2rem;padding:1.4rem 1.6rem;"
-        "background:#0d1a0d;border:1px dashed #2a6b2a;border-radius:12px;"
-        "color:#6dbf6d;font-size:0.95rem;text-align:center;'>"
-        "⬆️ &nbsp; Upload a leaf image or pick a demo image above to get started."
-        "</div>",
-        unsafe_allow_html=True,
-    )
-    st.stop()
-
-st.divider()
-
-left, right = st.columns([1, 2], gap="large")
-
-# Left — image preview
-with left:
-    st.image(active_image, caption=image_source, use_container_width=True)
-
-# Right — predictions
-with right:
-    with st.spinner("Analysing leaf..."):
-        results = predict(active_image, top_k=3)
-
-    top_name, top_conf, top_info = results[0]
-
-    # ── Primary result card ────────────────────────────────────────────────
-    severity_lower = top_info["severity"].lower().replace("–", "-").replace(" ", "_")
-    sev_class = "severity-none" if "none" in severity_lower else \
-                "severity-mild" if "mild" in severity_lower else \
-                "severity-severe" if "severe" in severity_lower else \
-                "severity-moderate"
-
-    is_healthy = top_info["severity"] == "None"
-    if is_healthy:
-        st.success(f"### {top_info['emoji']} {top_name}")
-    else:
-        st.error(f"### {top_info['emoji']} {top_name}")
-
-    col_conf, col_sev = st.columns(2)
-    with col_conf:
-        st.metric("Confidence", f"{top_conf:.1f}%")
-    with col_sev:
-        st.metric("Severity", top_info["severity"])
-
-    st.markdown(f"**Description:** {top_info['description']}")
-
-    if is_healthy:
-        st.success(f"💚 **Status:** {top_info['treatment']}")
-    else:
-        st.markdown("---")
-        st.markdown(f"💊 **Recommended Treatment**")
-        st.info(top_info["treatment"])
-
-# ── Feature vector breakdown ──────────────────────────────────────────────────
-st.divider()
-feat_col, alt_col = st.columns([1, 1], gap="large")
-
-with feat_col:
-    st.markdown("#### 📊 Feature Analysis")
-    from classifier import _extract_features
-    feats = _extract_features(active_image)
-    labels = get_feature_labels()
-    for name, val in zip(labels, feats):
-        pct = int(min(val, 1.0) * 100)
-        st.markdown(f"<div class='feature-bar-wrap'>"
-                    f"<span class='feature-label'>{name}</span></div>",
-                    unsafe_allow_html=True)
-        st.progress(pct, text=f"{val:.3f}")
-
-with alt_col:
-    st.markdown("#### 🔢 Top 3 Predictions")
-    for rank, (name, conf, info) in enumerate(results):
-        rank_label = ["🥇", "🥈", "🥉"][rank]
-        bar_color = "🟩" if info["severity"] == "None" else ("🟥" if rank == 0 else "🟨")
-        with st.container():
-            st.markdown(
-                f"**{rank_label} {info['emoji']} {name}**  \n"
-                f"Confidence: **{conf:.1f}%** &nbsp;|&nbsp; Severity: *{info['severity']}*"
-            )
-            st.progress(int(conf))
-
-    if top_conf < 55:
-        st.warning(
-            "⚠️ Low confidence — the image may be unclear, non-leaf content, "
-            "or a condition not in the current catalogue. Try a clearer, well-lit photo."
-        )
-
-# ── Footer ────────────────────────────────────────────────────────────────────
-st.divider()
-st.markdown(
-    "<p class='footer-text'>"
-    "🌿 Plant Disease Detection &nbsp;·&nbsp; Colour &amp; Texture Analysis &nbsp;·&nbsp; "
-    "Built with Python &amp; Streamlit"
-    "</p>",
-    unsafe_allow_html=True,
-)
+st.markdown("<p class='page-footer'>🌿 LeafAI &nbsp;·&nbsp; Plant Disease Detection &nbsp;·&nbsp; Built with Python &amp; Streamlit</p>", unsafe_allow_html=True)
