@@ -72,7 +72,7 @@ Healthy leaf, early blight, late blight, powdery mildew, bacterial leaf spot, le
 ├── train.py            MobileNetV2 training script
 ├── requirements.txt            Demo mode (Streamlit, Pillow, NumPy)
 ├── requirements-train.txt      Adds TensorFlow for training / the trained model
-└── docs/               Screenshots and the project report (PDF)
+└── LeafAI-Project-Report.pdf   Full project report
 ```
 
 ## Limitations
