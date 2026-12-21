@@ -2,8 +2,6 @@
 
 Upload a leaf photo and get a diagnosis, a confidence score, the top three predictions and a treatment suggestion. Built with Python and Streamlit.
 
-![Home page](docs/screenshots/home.jpg)
-
 ## Highlights
 
 - **Trained model:** MobileNetV2 transfer learning on PlantVillage, **92.67% validation accuracy** across 15 pepper, potato and tomato classes.
@@ -11,7 +9,6 @@ Upload a leaf photo and get a diagnosis, a confidence score, the top three predi
 - **Clear interface:** sticky navbar, three pages (Home, Detect, How It Works), five built-in demo leaves, mobile-friendly layout.
 - **Honest output:** a warning appears when confidence is low.
 
-![Example result](docs/screenshots/result.jpg)
 
 ## Quick start (demo mode)
 
@@ -46,8 +43,6 @@ The Detect page sends the image to `predict()` in `classifier.py`:
 1. If `model/plant_disease_model.keras` exists, **MobileNetV2** predicts the class.
 2. If it is missing or fails to load, the **colour-feature engine** takes over. It reduces the image to six values (mean hue, saturation, brightness, and brown, bright and dark pixel ratios) and scores the distance to seven hand-set disease profiles.
 3. The class name is matched to a description, severity and treatment, and the top three results are shown.
-
-![How it works](docs/screenshots/how-it-works.jpg)
 
 ### Trained model
 
