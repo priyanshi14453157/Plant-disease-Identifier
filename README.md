@@ -89,7 +89,7 @@ Streamlit Community Cloud: connect this repository, set the main file to `app.py
 
 ## Report
 
-Full project report: [docs/LeafAI-Project-Report.pdf](docs/LeafAI-Project-Report.pdf)
+Full project report: [LeafAI-Project-Report.pdf](LeafAI-Project-Report.pdf)
 
 ## Author
 
